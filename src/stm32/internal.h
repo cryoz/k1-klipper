@@ -116,6 +116,9 @@ typedef struct {
 #include "stm32l4xx.h"
 #endif
 
+void gd32_creality_request(void);
+void gd32_creality_check(void);
+
 // gpio.c
 GPIO_TypeDef *gpio_pin_to_regs(uint32_t pin);
 #define GPIO(PORT, NUM) (((PORT)-'A') * 16 + (NUM))

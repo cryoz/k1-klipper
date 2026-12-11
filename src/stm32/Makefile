@@ -61,6 +61,7 @@ src-$(CONFIG_MACH_STM32L4) += stm32/stm32l4.c ../lib/stm32l4/system_stm32l4xx.c
 timer-src-y := generic/armcm_timer.c
 timer-src-$(CONFIG_MACH_STM32F0) := generic/timer_irq.c stm32/stm32f0_timer.c
 timer-src-$(CONFIG_MACH_STM32G0) := generic/timer_irq.c stm32/stm32f0_timer.c
+timer-src-$(CONFIG_MACH_GD32F303) := generic/timer_irq.c stm32/gd32f303_timer.c
 timer-src-$(CONFIG_MACH_GD32E23X) := generic/timer_irq.c stm32/gd32e230_timer.c
 gpio-src-y := stm32/gpio.c stm32/gpioperiph.c
 gpio-src-$(CONFIG_MACH_STM32F1) := stm32/gpio.c
@@ -109,6 +110,9 @@ target-y += $(OUT)klipper.bin
 $(OUT)klipper.bin: $(OUT)klipper.elf
 	@echo "  Creating bin file $@"
 	$(Q)$(OBJCOPY) -O binary $< $@
+ifeq ($(CONFIG_BOARD_INFO_CONFIGURE),y)
+	$(Q)$(OUT)hostCrc16.elf $@
+endif
 
 # Flash rules
 lib/hidflash/hid-flash:
@@ -122,3 +126,9 @@ flash: $(OUT)klipper.bin lib/hidflash/hid-flash
 serialflash: $(OUT)klipper.bin
 	@echo "  Flashing $< to $(FLASH_DEVICE) via stm32flash"
 	$(Q)stm32flash -w $< -v -g 0 $(FLASH_DEVICE)
+
+ifeq ($(CONFIG_BOARD_INFO_CONFIGURE),y)
+ifneq ($(filter y,$(CONFIG_MACH_GD32F303) $(CONFIG_MACH_GD32E230)),)
+src-y += stm32/gd32_creality.c
+endif
+endif

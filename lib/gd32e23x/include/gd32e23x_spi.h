@@ -2,12 +2,11 @@
     \file    gd32e23x_spi.h
     \brief   definitions for the SPI
 
-    \version 2019-02-19, V1.0.0, firmware for GD32E23x
-    \version 2020-12-12, V1.1.0, firmware for GD32E23x
+    \version 2026-08-04, V2.6.0, firmware for GD32E23x
 */
 
 /*
-    Copyright (c) 2020, GigaDevice Semiconductor Inc.
+    Copyright (c) 2026, GigaDevice Semiconductor Inc.
 
     Redistribution and use in source and binary forms, with or without modification,
 are permitted provided that the following conditions are met:
@@ -133,7 +132,6 @@ OF SUCH DAMAGE.
 /* SPI_QCTL(only available in SPI1) */
 #define SPI_QCTL_QMOD                   BIT(0)                                  /*!< quad-SPI mode enable */
 #define SPI_QCTL_QRD                    BIT(1)                                  /*!< quad-SPI mode read select */
-#define SPI_QCTL_IO23_DRV               BIT(2)                                  /*!< drive SPI_IO2 and SPI_IO3 enable */
 
 /* constants definitions */
 /* SPI and I2S parameter struct definitions */
@@ -222,14 +220,14 @@ typedef struct {
 #define CTL1_TXLVL(regval)              (BITS(11,12) & ((uint32_t)(regval) << 11))
 #define SPI_TXLVL_EMPTY                 CTL1_TXLVL(0)                           /*!< SPI TXFIFO is empty */
 #define SPI_TXLVL_QUARTER_FULL          CTL1_TXLVL(1)                           /*!< SPI TXFIFO is a quarter of full */
-#define SPI_TXLVL_HAlF_FULL             CTL1_TXLVL(2)                           /*!< SPI TXFIFO is a half of full */
+#define SPI_TXLVL_HALF_FULL             CTL1_TXLVL(2)                           /*!< SPI TXFIFO is a half of full */
 #define SPI_TXLVL_FULL                  CTL1_TXLVL(3)                           /*!< SPI TXFIFO is full */
 
 /* SPIx RXFIFO level(x=1) */
 #define CTL1_RXLVL(regval)              (BITS(9,10) & ((uint32_t)(regval) << 9))
 #define SPI_RXLVL_EMPTY                 CTL1_RXLVL(0)                           /*!< SPI RXFIFO is empty */
 #define SPI_RXLVL_QUARTER_FULL          CTL1_RXLVL(1)                           /*!< SPI RXFIFO is a quarter of full */
-#define SPI_RXLVL_HAlF_FULL             CTL1_RXLVL(2)                           /*!< SPI RXFIFO is a half of full */
+#define SPI_RXLVL_HALF_FULL             CTL1_RXLVL(2)                           /*!< SPI RXFIFO is a half of full */
 #define SPI_RXLVL_FULL                  CTL1_RXLVL(3)                           /*!< SPI RXFIFO is full */
 
 /* I2S audio sample rate */
@@ -263,7 +261,7 @@ typedef struct {
 
 /* I2S standard */
 #define I2SCTL_I2SSTD(regval)           (BITS(4,5) & ((uint32_t)(regval) << 4))
-#define I2S_STD_PHILLIPS                I2SCTL_I2SSTD(0)                        /*!< I2S phillips standard */
+#define I2S_STD_PHILIPS                 I2SCTL_I2SSTD(0)                        /*!< I2S philips standard */
 #define I2S_STD_MSB                     I2SCTL_I2SSTD(1)                        /*!< I2S MSB standard */
 #define I2S_STD_LSB                     I2SCTL_I2SSTD(2)                        /*!< I2S LSB standard */
 #define I2S_STD_PCMSHORT                I2SCTL_I2SSTD(3)                        /*!< I2S PCM short standard */
@@ -310,6 +308,15 @@ typedef struct {
 #define I2S_FLAG_RXORERR                SPI_STAT_RXORERR                        /*!< overrun error flag */
 #define I2S_FLAG_TRANS                  SPI_STAT_TRANS                          /*!< transmit on-going flag */
 #define I2S_FLAG_FERR                   SPI_STAT_FERR                           /*!< format error flag */
+/* only for SPI1 */
+#define SPI_FLAG_TXLVL_EMPTY            ((uint32_t)0x10000000)                  /*!< SPI TXFIFO is empty */
+#define SPI_FLAG_TXLVL_QUARTER_FULL     SPI_TXLVL_QUARTER_FULL                  /*!< SPI TXFIFO is a quarter of full */
+#define SPI_FLAG_TXLVL_HALF_FULL        SPI_TXLVL_HALF_FULL                     /*!< SPI TXFIFO is a half of full */
+#define SPI_FLAG_TXLVL_FULL             SPI_TXLVL_FULL                          /*!< SPI TXFIFO is full */
+#define SPI_FLAG_RXLVL_EMPTY            ((uint32_t)0x20000000)                  /*!< SPI RXFIFO is empty */
+#define SPI_FLAG_RXLVL_QUARTER_FULL     SPI_RXLVL_QUARTER_FULL                  /*!< SPI RXFIFO is a quarter of full */
+#define SPI_FLAG_RXLVL_HALF_FULL        SPI_RXLVL_HALF_FULL                     /*!< SPI RXFIFO is a half of full */
+#define SPI_FLAG_RXLVL_FULL             SPI_RXLVL_FULL                          /*!< SPI RXFIFO is full */
 
 /* function declarations */
 /* SPI deinitialization and initialization functions */
@@ -365,6 +372,8 @@ void spi_bidirectional_transfer_config(uint32_t spi_periph, uint32_t transfer_di
 void spi_i2s_data_transmit(uint32_t spi_periph, uint16_t data);
 /* SPI receive data */
 uint16_t spi_i2s_data_receive(uint32_t spi_periph);
+/* clear TI Mode Format Error flag status */
+void spi_i2s_format_error_clear(uint32_t spi_periph, uint32_t flag);
 
 /* SPI CRC functions */
 /* set SPI CRC polynomial */
@@ -381,6 +390,8 @@ void spi_crc_off(uint32_t spi_periph);
 void spi_crc_next(uint32_t spi_periph);
 /* get SPI CRC send value or receive value */
 uint16_t spi_crc_get(uint32_t spi_periph, uint8_t crc);
+/* clear SPI CRC error flag status */
+void spi_crc_error_clear(uint32_t spi_periph);
 
 /* SPI TI mode functions */
 /* enable SPI TI mode */
@@ -403,10 +414,6 @@ void spi_quad_disable(uint32_t spi_periph);
 void spi_quad_write_enable(uint32_t spi_periph);
 /* enable quad wire SPI read */
 void spi_quad_read_enable(uint32_t spi_periph);
-/* enable quad wire SPI_IO2 and SPI_IO3 pin output */
-void spi_quad_io23_output_enable(uint32_t spi_periph);
-/* disable quad wire SPI_IO2 and SPI_IO3 pin output */
-void spi_quad_io23_output_disable(uint32_t spi_periph);
 
 /* flag and interrupt functions */
 /* get SPI and I2S flag status */
@@ -417,7 +424,5 @@ void spi_i2s_interrupt_enable(uint32_t spi_periph, uint8_t interrupt);
 void spi_i2s_interrupt_disable(uint32_t spi_periph, uint8_t interrupt);
 /* get SPI and I2S interrupt status */
 FlagStatus spi_i2s_interrupt_flag_get(uint32_t spi_periph, uint8_t interrupt);
-/* clear SPI CRC error flag status */
-void spi_crc_error_clear(uint32_t spi_periph);
 
 #endif /* GD32E23X_SPI_H */

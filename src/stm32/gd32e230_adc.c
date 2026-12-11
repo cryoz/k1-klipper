@@ -197,51 +197,54 @@ struct gpio_adc gpio_adc_setup(uint32_t pin)
 }
 
 
+// A cancelled conversion must finish before the shared ADC can be reused.
+static uint8_t adc_cancelled;
+
 uint32_t
 gpio_adc_sample(struct gpio_adc g)
 {
-    if(_ADC_STAT & ADC_FLAG_STRC) //start of group conversion flag
-    {
-        if(_ADC_STAT & ADC_FLAG_EOC) //end of group conversion flag
-        {
-            return 0;
+    uint32_t status = _ADC_STAT;
+    if (status & ADC_FLAG_STRC) {
+        if (!(status & ADC_FLAG_EOC))
+            goto delaytime;
+        if (!adc_cancelled) {
+            if ((_ADC_RSQ2 & ADC_RSQX_RSQN) == g.chan)
+                return 0;
+            goto delaytime;
         }
-
-        goto delaytime;
+        // Drain a cancelled conversion before starting another channel.
+        (void)_ADC_RDATA;
+        _ADC_STAT = ~(ADC_FLAG_EOC | ADC_FLAG_STRC);
+        adc_cancelled = 0;
     }
 
-    // The on-chip sensor is ADC_IN16 and requires at least 17.1us of
-    // acquisition time.  Keep the short sample time for external channels.
     uint32_t sample_time = g.chan == 16
         ? ADC_SAMPLETIME_239POINT5 : ADC_SAMPLETIME_7POINT5;
     adcRegularChannelConfig(0, g.chan, sample_time);
-
-    _ADC_CTL1 |= ADC_CTL1_SWRCST; //software trigger enable
+    _ADC_CTL1 |= ADC_CTL1_SWRCST;
 
 delaytime:
-
     return timer_from_us(g.chan == 16 ? 30 : 20);
 }
 
 uint16_t
 gpio_adc_read(struct gpio_adc g)
 {
-    _ADC_STAT &= ~((uint32_t)ADC_FLAG_EOC); //clear end fo conversion flag
-
-    _ADC_STAT &= ~((uint32_t)ADC_FLAG_STRC); //clear start fo conversion flag
-
-    return ((uint16_t)_ADC_RDATA); //adc data
+    uint16_t result = _ADC_RDATA;
+    _ADC_STAT = ~(ADC_FLAG_EOC | ADC_FLAG_STRC);
+    return result;
 }
 
 void
 gpio_adc_cancel_sample(struct gpio_adc g)
 {
     irqstatus_t flag = irq_save();
-
-    if(_ADC_STAT & ADC_FLAG_EOC) //end of group conversion flag
-    {
-        gpio_adc_read(g);
+    if ((_ADC_STAT & ADC_FLAG_STRC)
+        && (_ADC_RSQ2 & ADC_RSQX_RSQN) == g.chan) {
+        if (_ADC_STAT & ADC_FLAG_EOC)
+            gpio_adc_read(g);
+        else
+            adc_cancelled = 1;
     }
-
     irq_restore(flag);
 }

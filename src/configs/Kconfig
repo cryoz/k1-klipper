@@ -35,3 +35,8 @@ menu "Board Configure"
         default 000
 
 endmenu
+
+config MCU_TYPE
+    default "32" if MACH_GD32F303 && GD32F303_EXTENDED_MEMORY
+    default "30" if MACH_GD32F303
+    default "21" if MACH_GD32E230

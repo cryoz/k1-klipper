@@ -130,7 +130,9 @@ watchdog_init(void)
         shutdown("watchdog initialize fail");
     }
 
+    FWDGT_CTL = FWDGT_KEY_ENABLE;
     FWDGT_CTL = FWDGT_WRITEACCESS_ENABLE;
+    FWDGT_PSC = (uint32_t)prescaler_div;
 
     do
     {
@@ -143,7 +145,7 @@ watchdog_init(void)
         shutdown("watchdog initialize fail");
     }
 
-    FWDGT_PSC = (uint32_t)prescaler_div;
+    FWDGT_RLD = RLD_RLD(reload_value);
 
     timeout = FWDGT_RLD_TIMEOUT;
 
@@ -159,8 +161,6 @@ watchdog_init(void)
     {
         shutdown("watchdog initialize fail");
     }
-
-    FWDGT_RLD = RLD_RLD(reload_value);
 
     FWDGT_CTL = FWDGT_KEY_RELOAD;
 
@@ -198,7 +198,7 @@ static void systemClock72mHxtal(void)
 
     /* HXTAL is stable */
     /* AHB = SYSCLK */
-    RCU_CFG0 |= RCU_AHB_CKSYS_DIV1;
+    RCU_CFG0 = (RCU_CFG0 & ~RCU_CFG0_AHBPSC) | RCU_AHB_CKSYS_DIV4;
     /* APB2 = AHB */
     RCU_CFG0 |= RCU_APB2_CKAHB_DIV1;
     /* APB1 = AHB */
@@ -222,6 +222,14 @@ static void systemClock72mHxtal(void)
     /* wait until PLL is selected as system clock */
     while(RCU_SCSS_PLL != (RCU_CFG0 & RCU_CFG0_SCSS)){
     }
+
+    // E23x SDK V2.6.0: raise AHB gradually after switching to PLL.
+    for (volatile uint32_t i = 0; i < 0x80; i++)
+        ;
+    RCU_CFG0 = (RCU_CFG0 & ~RCU_CFG0_AHBPSC) | RCU_AHB_CKSYS_DIV2;
+    for (volatile uint32_t i = 0; i < 0x80; i++)
+        ;
+    RCU_CFG0 = (RCU_CFG0 & ~RCU_CFG0_AHBPSC) | RCU_AHB_CKSYS_DIV1;
 }
 
 
@@ -255,9 +263,18 @@ void systemInit (void)
 void
 armcm_main(void)
 {
+    if (CONFIG_BOARD_INFO_CONFIGURE)
+        gd32_creality_check();
     systemInit();
 
     SCB->VTOR = (uint32_t)VectorTable;
 
     sched_main();
+}
+
+void
+bootloader_request(void)
+{
+    if (CONFIG_BOARD_INFO_CONFIGURE)
+        gd32_creality_request();
 }

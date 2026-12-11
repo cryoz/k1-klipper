@@ -404,6 +404,10 @@ usb_stm32duino_bootloader(void)
 void
 bootloader_request(void)
 {
+    if (CONFIG_MACH_GD32F303 && CONFIG_BOARD_INFO_CONFIGURE) {
+        gd32_creality_request();
+        return;
+    }
     try_request_canboot();
     if (CONFIG_STM32_FLASH_START_800)
         usb_hid_bootloader();
@@ -420,6 +424,8 @@ bootloader_request(void)
 void
 armcm_main(void)
 {
+    if (CONFIG_MACH_GD32F303 && CONFIG_BOARD_INFO_CONFIGURE)
+        gd32_creality_check();
     // Run SystemInit() and then restore VTOR
     SystemInit();
     SCB->VTOR = (uint32_t)VectorTable;
