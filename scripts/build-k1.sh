@@ -2,7 +2,16 @@
 # Build the K1 migration firmware set without accessing printer devices.
 set -eu
 cd "$(dirname "$0")/.."
-for profile in mcu noz bed micro4; do
+if [ "$#" -eq 0 ]; then
+    set -- mcu noz bed micro4
+fi
+for profile in "$@"; do
+    case "$profile" in
+        mcu|noz|bed|micro4) ;;
+        *) echo "Unknown profile: $profile (expected mcu, noz, bed or micro4)" >&2; exit 2 ;;
+    esac
+done
+for profile in "$@"; do
     build_dir="out/k1-$profile"
     build_config="out/k1-$profile.config"
     mkdir -p "$build_dir"
@@ -13,4 +22,6 @@ for profile in mcu noz bed micro4; do
     cp "$preset" "$build_config"
     make "OUT=$build_dir/" "KCONFIG_CONFIG=$PWD/$build_config" olddefconfig
     make -j"${JOBS:-2}" "OUT=$build_dir/" "KCONFIG_CONFIG=$PWD/$build_config"
+    mkdir -p outfw
+    cp "$build_dir/klipper.bin" "outfw/${profile}_klipper.bin"
 done
