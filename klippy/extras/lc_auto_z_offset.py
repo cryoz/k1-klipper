@@ -59,6 +59,8 @@ class AutoZOffsetCalibration:
         nomove = gcmd.get_int('NOMOVE', 0, minval=0, maxval=1)
         apply = gcmd.get_int('SET', 0, minval=0, maxval=1)
         save = gcmd.get_int('SAVE', 0, minval=0, maxval=1)
+        if save:
+            raise gcmd.error('Auto Z: SAVE=1 is disabled; enter the measured z_offset in the probe configuration manually')
         klicky = gcmd.get_int('KLICKY', 0, minval=0, maxval=1)
         adjustment = gcmd.get_float('OFFSETADJUST', self.adjust)
         primary = self.printer.lookup_object('probe')
@@ -109,9 +111,7 @@ class AutoZOffsetCalibration:
                 raise gcmd.error('Auto Z: calculated offset outside configured limits')
             value = float(Decimal(str(value)).quantize(Decimal('.001'), rounding=ROUND_HALF_UP))
             gcmd.respond_info('Auto Z: Klicky test_z=%.6f, nozzle contact_z=%.6f, absolute offset=%.3f' % (main.test_z, nozzle.test_z, value))
-            if save:
-                self.printer.lookup_object('configfile').set(self.primary_section, 'z_offset', '%.3f' % value)
-                gcmd.respond_info('Run SAVE_CONFIG to write the absolute probe offset')
+            gcmd.respond_info('Enter [%s] z_offset: %.3f in the probe configuration manually; no calibration was saved' % (self.primary_section, value))
             if apply:
                 self._offset(offsets[2] - value)
             self.last_result = {'offset': value, 'main_test_z': main.test_z,
