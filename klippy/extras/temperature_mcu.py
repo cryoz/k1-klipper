@@ -82,9 +82,8 @@ class PrinterTemperatureMCU:
             ('stm32l4', self.config_stm32g0),
             ('stm32h723', self.config_stm32h723),
             ('stm32h7', self.config_stm32h7),
-            ('gd32e230x8', self.config_gd32e230x8),
-            ('gd32f303xe', self.config_gd32f303xe),
-            ('gd32f303xb', self.config_gd32f303xb),
+            ('gd32e230', self.config_gd32e230x8),
+            ('gd32f303', self.config_gd32f303xb),
             ('', self.config_unknown)]
         for name, func in cfg_funcs:
             if self.mcu_type.startswith(name):
