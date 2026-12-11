@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,6 +25,8 @@ def main():
     output = args.output.resolve()
     if output.exists():
         parser.error('Output directory already exists; choose a new directory')
+    for test in ('test_auto_z.py', 'test_auto_z_save_config.py', 'test_host_migration.py'):
+        subprocess.run([sys.executable, str(ROOT/'test/k1'/test)], cwd=ROOT, check=True)
     subprocess.run([str(ROOT/'build.sh')], cwd=ROOT, check=True)
     revision = git('rev-parse', 'HEAD')
     output.mkdir(parents=True)
