@@ -57,7 +57,7 @@ def fixture(value=3.60,fail=None):
     a.printer=NS(lookup_object=lambda name:objs[name],get_reactor=lambda:NS(monotonic=lambda:0),is_shutdown=lambda:False)
     return a,tool,main,contact,runtime,saved,offsets,vars
 
-for options,expected,saves in [({},0,0),({'SET':1},-.02,0)]:
+for options,expected,saves in [({},0,0),({'SET':1},-.02,0),({'SAVE':1},0,1),({'SET':1,'SAVE':1},-.02,1)]:
     a,t,p,n,r,s,o,v=fixture()
     command=Command(dict(options,OFFSETADJUST=0,KLICKY=1))
     a.cmd_AUTO_Z_OFFSET(command)
@@ -69,14 +69,14 @@ for options,expected,saves in [({},0,0),({'SET':1},-.02,0)]:
     assert abs(r.z-expected)<1e-8
 for fail in ['main','nozzle']:
     a,t,p,n,r,s,o,v=fixture(fail=fail)
-    try:a.cmd_AUTO_Z_OFFSET(Command({'SET':1,'KLICKY':1}))
+    try:a.cmd_AUTO_Z_OFFSET(Command({'SET':1,'SAVE':1,'KLICKY':1}))
     except RuntimeError as e:assert str(e)=='sensor failure'
     else:raise AssertionError('missing failure')
     assert not s and r.z==0 and a.last_result is None and p.closed==1
     assert n.closed==(fail=='nozzle') and v['probe_attached_lock']==0
 for value in [7.,float('nan')]:
     a,t,p,n,r,s,o,v=fixture(value=value)
-    try:a.cmd_AUTO_Z_OFFSET(Command({'SET':1}))
+    try:a.cmd_AUTO_Z_OFFSET(Command({'SET':1,'SAVE':1}))
     except RuntimeError:pass
     else:raise AssertionError('invalid result accepted')
     assert not s and r.z==0
@@ -85,11 +85,3 @@ for nomove in [0,1]:
     assert a.last_result['offset']==3.6
     if nomove:assert t.pos[:2]==[150.,15.]
 print('Auto Z SET/SAVE, reset, idempotency, failures, limits, same point and extra axes: passed')
-
-for options in [{'SAVE':1},{'SAVE':1,'SET':1}]:
-    a,t,p,n,r,s,o,v=fixture()
-    try:a.cmd_AUTO_Z_OFFSET(Command(options))
-    except RuntimeError as error:assert 'SAVE=1 is disabled' in str(error)
-    else:raise AssertionError('SAVE=1 accepted')
-    assert r.z==.03 and not t.moves and not s and not o
-print('Manual persistence: SAVE=1 rejected before motion or offset reset')
