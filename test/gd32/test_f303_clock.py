@@ -63,13 +63,15 @@ int main(void)
     for (int warm = 0; warm <= 1; warm++) {
         ramp = hse_reads = 0;
         hw.rcu.CR = warm ? RCC_CR_PLLON | RCC_CR_HSEON | RCC_CR_HSERDY : 0;
-        hw.rcu.CFGR = warm ? RCC_CFGR_SW_PLL : 0;
-        hw.cfg1 = 1u << 30;
+        // A loader may leave both ADC divider extension bits set.
+        hw.rcu.CFGR = warm ? RCC_CFGR_SW_PLL | (1u << 28) : 0;
+        hw.cfg1 = warm ? (1u << 30) | (1u << 29) : 0;
         pmu.CSR = GD32F303_PWR_HIGHDR_READY | GD32F303_PWR_SWITCH_READY;
         clock_reset_gd32f303();
         assert(ramp == (warm ? 0x89ab : 0));
         assert(hw.rcu.CFGR == 0 && hw.cfg1 == 0);
         clock_setup_gd32f303();
+        assert(!(hw.cfg1 & (1u << 29)));
         assert(hse_reads == 4 && fmc.ACR == 2);
         // HXTAL x15, AHB /1, both APBs /2, ADC /8, PLL selected.
         assert(hw.rcu.CFGR == 0x0035e40a);

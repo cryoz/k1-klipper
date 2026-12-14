@@ -206,6 +206,7 @@ clock_setup_n32g45x(void)
 #define GD32F303_PWR_SWITCH_READY  (1 << 17)
 #define GD32F303_RCU_CFG1          (*(volatile uint32_t *)(RCC_BASE + 0x2c))
 #define GD32F303_RCU_PLLPRESEL     (1u << 30)
+#define GD32F303_RCU_ADCPSC_3      (1u << 29)
 
 // TIMER2 is not running yet. Use the F30x SDK's startup delay loops.
 static void
@@ -245,7 +246,8 @@ clock_reset_gd32f303(void)
     RCC->CIR = 0x009f0000; // Disable RCU interrupts and clear pending flags
     RCC->CR &= ~RCC_CR_HSEBYP;
     RCC->CFGR = 0;
-    GD32F303_RCU_CFG1 &= ~GD32F303_RCU_PLLPRESEL; // HXTAL, not IRC48M
+    // Select HXTAL and clear the ADC divider extension left by the loader.
+    GD32F303_RCU_CFG1 &= ~(GD32F303_RCU_PLLPRESEL | GD32F303_RCU_ADCPSC_3);
 }
 
 static void
@@ -268,6 +270,7 @@ clock_setup_gd32f303(void)
         cfgr = ((0 << RCC_CFGR_PLLSRC_Pos)
                 | extended_pll_multiplier_bits(div2));
     }
+    // Full CFG0 write also clears ADCPSC[2] (bit 28). PCLK2 / 8 = 7.5MHz.
     cfgr |= RCC_CFGR_PPRE1_DIV2 | RCC_CFGR_PPRE2_DIV2 | RCC_CFGR_ADCPRE_DIV8;
     if (CONFIG_USB)
         // The GD32F303 encoding 2 selects PLLCLK / 2.5 (120Mhz / 2.5=48Mhz).
