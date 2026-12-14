@@ -108,7 +108,7 @@ class AutoZOffsetCalibration:
             if not math.isfinite(value) or not self.minimum <= value <= self.maximum:
                 raise gcmd.error('Auto Z: calculated offset outside configured limits')
             value = float(Decimal(str(value)).quantize(Decimal('.001'), rounding=ROUND_HALF_UP))
-            gcmd.respond_info('Auto Z: Klicky test_z=%.6f, nozzle contact_z=%.6f, absolute offset=%.3f' % (main.test_z, nozzle.test_z, value))
+            gcmd.respond_info('Auto Z: primary probe test_z=%.6f, nozzle contact_z=%.6f, absolute offset=%.3f' % (main.test_z, nozzle.test_z, value))
             if save:
                 self.printer.lookup_object('configfile').set(self.primary_section, 'z_offset', '%.3f' % value)
                 gcmd.respond_info('Run SAVE_CONFIG to write the absolute probe offset')
