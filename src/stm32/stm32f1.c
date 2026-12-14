@@ -9,7 +9,6 @@
 #include "board/armcm_reset.h" // try_request_canboot
 #include "board/irq.h" // irq_disable
 #include "board/misc.h" // bootloader_request
-#include "command.h" // DECL_COMMAND_FLAGS
 #include "internal.h" // enable_pclock
 #include "sched.h" // sched_main
 
@@ -421,33 +420,12 @@ bootloader_request(void)
  * Startup
  ****************************************************************/
 
-#if CONFIG_MACH_GD32F303
-// GD32 RCU_RSTSCK and RSTFC share the STM32 CSR and RMVF locations.
-// Keep the boot snapshot across host reconnects and Klipper shutdowns.
-static uint32_t gd32_reset_status;
-
-void
-command_gd32_get_reset_status(uint32_t *args)
-{
-    sendf("gd32_reset_status status=%u", gd32_reset_status);
-}
-DECL_COMMAND_FLAGS(command_gd32_get_reset_status, HF_IN_SHUTDOWN,
-                   "gd32_get_reset_status");
-#endif
-
 // Main entry point - called from armcm_boot.c:ResetHandler()
 void
 armcm_main(void)
 {
-#if CONFIG_MACH_GD32F303
-    gd32_reset_status = RCC->CSR;
-#endif
     if (CONFIG_MACH_GD32F303 && CONFIG_BOARD_INFO_CONFIGURE)
         gd32_creality_check();
-#if CONFIG_MACH_GD32F303
-    // Leave the flags intact when handing control back to the bootloader.
-    RCC->CSR |= RCC_CSR_RMVF;
-#endif
     // Run SystemInit() and then restore VTOR
     SystemInit();
     SCB->VTOR = (uint32_t)VectorTable;

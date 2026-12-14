@@ -803,7 +803,6 @@ class MCUConnectHelper:
         self._emergency_stop_cmd = None
         self._is_shutdown = self._is_timeout = False
         self._shutdown_msg = ""
-        self._reset_info = None
         # Register handlers
         printer.register_event_handler("klippy:mcu_identify",
                                        self._mcu_identify)
@@ -850,28 +849,7 @@ class MCUConnectHelper:
                  for k, v in msgparser.get_constants().items()])),
             "MCU '%s' kconfig: %s" % (self._name, repr(msgparser.get_kconfig()))
         ]
-        if self._reset_info:
-            log_info.append(self._reset_info)
         return "\n".join(log_info)
-    def _query_gd32_reset(self):
-        cmd = "gd32_get_reset_status"
-        if self._mcu.try_lookup_command(cmd) is None:
-            return None
-        try:
-            query = self._mcu.lookup_query_command(
-                cmd, "gd32_reset_status status=%u")
-            status = query.send(retry=False)['status']
-        except (self._printer.command_error, msgproto.error) as e:
-            logging.warning("MCU '%s' GD32 reset query failed: %s",
-                            self._name, e)
-            return None
-        # RCU_RSTSCK flags are cumulative. The loader may have cleared them.
-        names = ("EXTERNAL", "POWER", "SOFTWARE", "FWDGT", "WWDGT",
-                 "LOW_POWER")
-        flags = [name for bit, name in enumerate(names, 26)
-                 if status & (1 << bit)]
-        return ("MCU '%s' GD32 boot RCU_RSTSCK=0x%08x reset_flags=%s"
-                % (self._name, status, "|".join(flags) or "UNKNOWN"))
     def _attach_file(self):
         # In a debugging mode.  Open debug output file and read data dictionary
         start_args = self._printer.get_start_args()
@@ -908,7 +886,6 @@ class MCUConnectHelper:
             self._attach_file()
         else:
             self._attach()
-            self._reset_info = self._query_gd32_reset()
         logging.info(self.log_info())
         # Setup shutdown handling
         self._emergency_stop_cmd = self._mcu.lookup_command("emergency_stop")
