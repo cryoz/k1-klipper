@@ -204,6 +204,49 @@ clock_setup_n32g45x(void)
 #define GD32F303_PWR_HIGHDR_READY  (1 << 16)
 #define GD32F303_PWR_HIGHDR_SWITCH (1 << 17)
 #define GD32F303_PWR_SWITCH_READY  (1 << 17)
+#define GD32F303_RCU_CFG1          (*(volatile uint32_t *)(RCC_BASE + 0x2c))
+#define GD32F303_RCU_PLLPRESEL     (1u << 30)
+
+// TIMER2 is not running yet. Use the F30x SDK's startup delay loops.
+static void
+gd32_clock_delay(uint32_t count)
+{
+    for (volatile uint32_t i = 0; i < count; i++)
+        ;
+}
+
+static void
+clock_reset_gd32f303(void)
+{
+    RCC->CR |= RCC_CR_HSION;
+    while (!(RCC->CR & RCC_CR_HSIRDY))
+        ;
+
+    // A bootloader may leave the PLL selected. Step AHB down through
+    // /2, /4, /8 and /16 without speeding up an already divided bus.
+    if ((RCC->CFGR & RCC_CFGR_SWS_Msk) == RCC_CFGR_SWS_PLL) {
+        gd32_clock_delay(0x50);
+        for (uint32_t div = RCC_CFGR_HPRE_DIV2; div <= RCC_CFGR_HPRE_DIV16;
+             div += 1u << RCC_CFGR_HPRE_Pos) {
+            uint32_t cfg = RCC->CFGR;
+            if ((cfg & RCC_CFGR_HPRE_Msk) < div) {
+                RCC->CFGR = (cfg & ~RCC_CFGR_HPRE_Msk) | div;
+                gd32_clock_delay(0x50);
+            }
+        }
+    }
+    RCC->CFGR &= ~RCC_CFGR_SW_Msk;
+    while ((RCC->CFGR & RCC_CFGR_SWS_Msk) != RCC_CFGR_SWS_HSI)
+        ;
+    gd32_clock_delay(200 * 10); // SDK _soft_delay_(200)
+    RCC->CR &= ~(RCC_CR_PLLON | RCC_CR_CSSON | RCC_CR_HSEON);
+    while (RCC->CR & (RCC_CR_PLLRDY | RCC_CR_HSERDY))
+        ;
+    RCC->CIR = 0x009f0000; // Disable RCU interrupts and clear pending flags
+    RCC->CR &= ~RCC_CR_HSEBYP;
+    RCC->CFGR = 0;
+    GD32F303_RCU_CFG1 &= ~GD32F303_RCU_PLLPRESEL; // HXTAL, not IRC48M
+}
 
 static void
 clock_setup_gd32f303(void)
@@ -211,6 +254,8 @@ clock_setup_gd32f303(void)
     uint32_t cfgr;
     if (!CONFIG_STM32_CLOCK_REF_INTERNAL) {
         RCC->CR |= RCC_CR_HSEON;
+        while (!(RCC->CR & RCC_CR_HSERDY))
+            ;
         uint32_t div = CONFIG_CLOCK_FREQ / (CONFIG_CLOCK_REF_FREQ / 2);
         cfgr = 1 << RCC_CFGR_PLLSRC_Pos;
         if ((div & 1) && div <= 32)
@@ -234,7 +279,8 @@ clock_setup_gd32f303(void)
     PWR->CR |= GD32F303_PWR_LDO_HIGH;
 
     RCC->CR |= RCC_CR_PLLON;
-    FLASH->ACR = (2 << FLASH_ACR_LATENCY_Pos) | FLASH_ACR_PRFTBE;
+    // FMC_WS[2:0] = 2. STM32's prefetch bit is reserved on GD32F303.
+    FLASH->ACR = 2;
     while (!(RCC->CR & RCC_CR_PLLRDY))
         ;
 
@@ -426,8 +472,10 @@ armcm_main(void)
 {
     if (CONFIG_MACH_GD32F303 && CONFIG_BOARD_INFO_CONFIGURE)
         gd32_creality_check();
-    // Run SystemInit() and then restore VTOR
-    SystemInit();
+    if (CONFIG_MACH_GD32F303XX)
+        clock_reset_gd32f303();
+    else
+        SystemInit();
     SCB->VTOR = (uint32_t)VectorTable;
 
     // Reset peripheral clocks (for some bootloaders that don't)
