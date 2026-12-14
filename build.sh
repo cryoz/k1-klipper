@@ -1,4 +1,10 @@
 #!/bin/sh
-# Build the migrated K1 firmware profiles (optionally select profiles).
 set -eu
-exec "$(dirname "$0")/scripts/build-k1.sh" "$@"
+cd "$(dirname "$0")"
+
+if [ "$#" -eq 0 ]; then
+    set -- bed noz mcu
+fi
+for profile in "$@"; do
+    ./_build.sh "$profile"
+done

@@ -4,4 +4,8 @@ outfw
 *.pyc
 .config
 .config.old
+/.config.*
+!/.config.bed
+!/.config.noz
+!/.config.mcu
 klippy/.version
